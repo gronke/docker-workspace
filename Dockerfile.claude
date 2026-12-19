@@ -34,13 +34,16 @@ ENV PATH="/home/dev/.local/bin:${PATH}"
 # cache below whenever a new release appears, so every build ships the
 # latest agy without pinning. ~/.gemini is pre-created private so a volume
 # mounted there inherits owner and mode, which agy checks for its token
-# directories.
+# directories. Default settings.json pins colorScheme to "terminal";
+# Enable Telemetry has no settings.json key and is stored with the account.
 ARG TARGETARCH
 ADD --chown=dev:dev https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_${TARGETARCH}.json /tmp/agy-manifest.json
 RUN curl -fsSL https://antigravity.google/cli/install.sh | bash \
  && test -x /home/dev/.local/bin/agy \
  && rm -f /tmp/agy-manifest.json \
- && install -d -m 0700 /home/dev/.gemini /home/dev/.gemini/antigravity-cli
+ && install -d -m 0700 /home/dev/.gemini /home/dev/.gemini/antigravity-cli \
+ && printf '%s\n' '{"colorScheme": "terminal"}' > /home/dev/.gemini/antigravity-cli/settings.json \
+ && chmod 0600 /home/dev/.gemini/antigravity-cli/settings.json
 
 # No keyring daemon in the container: agy keeps its sign-in in token
 # files, which the entrypoint restores from $AGY_CREDENTIALS.

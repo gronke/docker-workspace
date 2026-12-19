@@ -113,6 +113,9 @@ docker run -it --rm \
 agy refreshes its access token inside the container and the refresh is discarded with `--rm`; the next start refreshes again from the stored sign-in.
 When agy asks to sign in again (e.g. after the sign-in was revoked), repeat the Antigravity step above.
 
+`workspace-claude` seeds `~/.gemini/antigravity-cli/settings.json` with `"colorScheme": "terminal"`.
+Telemetry cannot be disabled via `settings.json`: **Enable Telemetry** in `/config` is stored with your Google account (and is always off for business accounts), so turn it off once in `/config` after signing in.
+
 ### WireGuard
 
 The base image ships `wireguard-tools`. At container start, every `*.conf` under `/etc/wireguard/` is brought up via `wg-quick`; failures are logged but non-fatal, and re-running the entrypoint skips interfaces already up.
