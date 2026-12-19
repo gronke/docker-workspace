@@ -17,8 +17,9 @@ USER dev
 # Install claude-code via native installer
 RUN curl -fsSL https://claude.ai/install.sh | bash
 
-# Make claude available via PATH
-RUN echo 'export PATH="$HOME/.local/bin:$PATH"' >> /home/dev/.profile
+# Make claude (native installer -> ~/.local/bin) available via PATH,
+# including non-interactive `docker run/exec … claude`.
+ENV PATH="/home/dev/.local/bin:${PATH}"
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["bash"]
