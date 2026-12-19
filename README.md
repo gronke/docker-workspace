@@ -74,15 +74,15 @@ The optional `-v ~/.ssh:/home/dev/.ssh:ro` mount lets you push/pull via SSH-base
 
 Store each token once in the login Keychain and read it back on every `docker run`.
 `-a` (account) and `-s` (service) are free-form labels; keep them identical between `add-generic-password` and `find-generic-password`.
-A trailing `-w` without a value makes `security` prompt for the secret, which keeps it out of the shell history.
+Passing `-w "$(pbpaste)"` reads the secret from the clipboard, which keeps it out of the shell history and avoids the length limitation of `security`'s interactive prompt (which cuts off long tokens such as Claude Code's OAuth token).
 
 ```sh
-# Claude Code: create a long-lived OAuth token (sign-in URL in the terminal), then store it.
+# Claude Code: create a long-lived OAuth token (sign-in URL in the terminal), copy it, then store it.
 docker run -it --rm workspace-claude claude setup-token
-security add-generic-password -U -a "$USER" -s claude -w
+security add-generic-password -U -a "$USER" -s claude -w "$(pbpaste)"
 
-# GitHub: store a fine-grained PAT.
-security add-generic-password -U -a "$USER" -s github -w
+# GitHub: copy a fine-grained PAT, then store it.
+security add-generic-password -U -a "$USER" -s github -w "$(pbpaste)"
 ```
 
 The Antigravity CLI needs a one-time sign-in inside a container.
