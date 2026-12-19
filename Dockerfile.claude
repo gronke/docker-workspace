@@ -15,8 +15,14 @@ RUN printf '%s\n' 'command -v claude-config-builder >/dev/null 2>&1 && eval "$(c
 
 USER dev
 
-# Install claude-code via native installer
-RUN curl -fsSL https://claude.ai/install.sh | bash
+# Install the latest Claude Code via its native installer, which resolves
+# the version from the `latest` release channel. Adding that channel's
+# version file invalidates the build cache below whenever a new release
+# ships, so every build installs the latest Claude Code without pinning.
+ADD --chown=dev:dev https://downloads.claude.ai/claude-code-releases/latest /tmp/claude-latest
+RUN curl -fsSL https://claude.ai/install.sh | bash \
+ && test -x /home/dev/.local/bin/claude \
+ && rm -f /tmp/claude-latest
 
 # Make claude (native installer -> ~/.local/bin) available via PATH,
 # including non-interactive `docker run/exec … claude`.
