@@ -16,7 +16,7 @@ Runs as user `dev` (passwordless sudo) with working directory `/mnt`.
 
 ### Claude (`workspace-claude`)
 
-Extends base with a pre-configured Claude Code installation. Configuration is assembled at container start by `claude-config-builder` from drop-in fragments in `claude.d/`: theme and onboarding-skip into `~/.claude.json`, model/effort/permissions into `~/.claude/settings.json`, MCP servers with runtime-expanded tokens. An interactive `claude` alias appends `$CLAUDE_ARGS` for session flags; operator overrides mount at `/etc/claude-code/claude.d.local`.
+Extends base with a pre-configured Claude Code installation and the [Antigravity CLI](https://antigravity.google/docs/cli/reference/) (`agy`). Configuration is assembled at container start by `claude-config-builder` from drop-in fragments in `claude.d/`: theme and onboarding-skip into `~/.claude.json`, model/effort/permissions into `~/.claude/settings.json`, MCP servers with runtime-expanded tokens. An interactive `claude` alias appends `$CLAUDE_ARGS` for session flags; operator overrides mount at `/etc/claude-code/claude.d.local`.
 
 ## Build
 
@@ -43,6 +43,7 @@ docker run -it \
   -e CLAUDE_CODE_OAUTH_TOKEN="$CLAUDE_CODE_OAUTH_TOKEN" \
   -e GITHUB_TOKEN="$GITHUB_TOKEN" \
   -e GHCR_TOKEN="$GHCR_TOKEN" \
+  -e AGY_CREDENTIALS="$AGY_CREDENTIALS" \
   -e GIT_USER_NAME="$(git config --global user.name)" \
   -e GIT_USER_EMAIL="$(git config --global user.email)" \
   -v "$HOME/.ssh:/home/dev/.ssh:ro" \
@@ -50,7 +51,7 @@ docker run -it \
   workspace-claude
 ```
 
-Then run `claude` inside the container.
+Then run `claude` or `agy` inside the container.
 
 ### Environment variables
 
@@ -58,11 +59,55 @@ Then run `claude` inside the container.
 |---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | Authenticates Claude Code. | — |
 | `GITHUB_TOKEN` | `git` HTTPS pull/push (credential helper) **and** the hosted GitHub MCP server (`https://api.githubcopilot.com/mcp`) via `Authorization: Bearer`. | **Fine-grained PAT** with repo content r/w on the repos you need. |
+| `AGY_CREDENTIALS` | Restores the Antigravity CLI (`agy`) sign-in at container start. agy reads no token from the environment, so this is its token files as one base64 line, produced once by `agy-credentials export` (see [macOS: tokens in the Keychain](#macos-tokens-in-the-keychain)). | Google account sign-in via `agy login --no-browser`. |
 | `GHCR_TOKEN` | GHCR auth for `oras`, `helm pull oci://ghcr.io/...`, future `docker login ghcr.io` etc. Just exported as env — no active wiring inside the container yet. | **Classic PAT** with `read:packages` (+ `write:packages` to push). GHCR doesn't accept fine-grained PATs. |
 | `GIT_USER_NAME`, `GIT_USER_EMAIL` | Convenience pair. The `dev` shell rc derives `GIT_AUTHOR_*` and `GIT_COMMITTER_*` from these and seeds `git config --global user.name/user.email`. | — |
 | `GIT_AUTHOR_NAME` / `GIT_AUTHOR_EMAIL` / `GIT_COMMITTER_NAME` / `GIT_COMMITTER_EMAIL` | Optional, for split author/committer identities. When set, override the values derived from `GIT_USER_*`. | — |
 
 The optional `-v ~/.ssh:/home/dev/.ssh:ro` mount lets you push/pull via SSH-based git remotes using existing host keys.
+
+### macOS: tokens in the Keychain
+
+Store each token once in the login Keychain and read it back on every `docker run`.
+`-a` (account) and `-s` (service) are free-form labels; keep them identical between `add-generic-password` and `find-generic-password`.
+A trailing `-w` without a value makes `security` prompt for the secret, which keeps it out of the shell history.
+
+```sh
+# Claude Code: create a long-lived OAuth token (sign-in URL in the terminal), then store it.
+docker run -it --rm workspace-claude claude setup-token
+security add-generic-password -U -a "$USER" -s claude -w
+
+# GitHub: store a fine-grained PAT.
+security add-generic-password -U -a "$USER" -s github -w
+```
+
+The Antigravity CLI needs a one-time sign-in inside a container.
+A throwaway volume keeps that sign-in for a second container, which exports it straight into the Keychain without passing through the clipboard or a file on the Mac:
+
+```sh
+# Prints a sign-in URL; open it on the Mac and paste the authorization code back.
+docker run -it --rm -v agy-login:/home/dev/.gemini workspace-claude agy login --no-browser
+
+security add-generic-password -U -a "$USER" -s antigravity \
+  -w "$(docker run --rm -v agy-login:/home/dev/.gemini --entrypoint agy-credentials workspace-claude export)"
+docker volume rm agy-login
+```
+
+Then start workspaces with the stored tokens:
+
+```sh
+docker run -it --rm \
+  -e GIT_USER_NAME="$(git config --global user.name)" \
+  -e GIT_USER_EMAIL="$(git config --global user.email)" \
+  -e CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -a "$USER" -s claude -w)" \
+  -e GITHUB_TOKEN="$(security find-generic-password -a "$USER" -s github -w)" \
+  -e AGY_CREDENTIALS="$(security find-generic-password -a "$USER" -s antigravity -w)" \
+  -v "$(pwd):/mnt" -w /mnt \
+  workspace-claude
+```
+
+agy refreshes its access token inside the container and the refresh is discarded with `--rm`; the next start refreshes again from the stored sign-in.
+When agy asks to sign in again (e.g. after the sign-in was revoked), repeat the Antigravity step above.
 
 ### WireGuard
 
@@ -125,8 +170,8 @@ The full contract is documented in [`claude.d/README.md`](claude.d/README.md).
 
 ```
 claude.d/          Claude Code config fragments (assembled at startup + per shell)
-scripts/           claude-config-builder + entrypoint scripts
+scripts/           claude-config-builder, agy-credentials + entrypoint scripts
 dotfiles/          Dotfiles copied into /home/dev/
 Dockerfile.base    Debian base layer
-Dockerfile.claude  Claude Code layer
+Dockerfile.claude  Claude Code + Antigravity CLI layer
 ```
