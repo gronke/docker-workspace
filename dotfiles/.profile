@@ -24,3 +24,9 @@ export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
 export CLAUDE_AFK_TIMEOUT_MS=2147483647
 
 #export CLAUDE_CODE_ENABLE_FEEDBACK_SURVEY_FOR_OTEL=1
+
+# user-local binaries (claude native installer, pip --user)
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
