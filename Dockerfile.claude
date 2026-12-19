@@ -22,11 +22,18 @@ RUN curl -fsSL https://claude.ai/install.sh | bash
 # including non-interactive `docker run/exec … claude`.
 ENV PATH="/home/dev/.local/bin:${PATH}"
 
-# Install Antigravity CLI (agy) via native installer (~/.local/bin/agy).
-# ~/.gemini is pre-created private so a volume mounted there inherits
-# owner and mode, which agy checks for its token directories.
+# Install the latest Antigravity CLI (agy) via its native installer
+# (~/.local/bin/agy). The installer resolves the version from the release
+# manifest of agy's auto-updater; adding that manifest invalidates the build
+# cache below whenever a new release appears, so every build ships the
+# latest agy without pinning. ~/.gemini is pre-created private so a volume
+# mounted there inherits owner and mode, which agy checks for its token
+# directories.
+ARG TARGETARCH
+ADD --chown=dev:dev https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_${TARGETARCH}.json /tmp/agy-manifest.json
 RUN curl -fsSL https://antigravity.google/cli/install.sh | bash \
  && test -x /home/dev/.local/bin/agy \
+ && rm -f /tmp/agy-manifest.json \
  && install -d -m 0700 /home/dev/.gemini /home/dev/.gemini/antigravity-cli
 
 # No keyring daemon in the container: agy keeps its sign-in in token

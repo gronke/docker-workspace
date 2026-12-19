@@ -28,6 +28,10 @@ docker build -f Dockerfile.base -t workspace-base .
 docker build -f Dockerfile.claude -t workspace-claude .
 ```
 
+Every build of the Claude layer ships the latest `agy` without a pinned version.
+The build fetches the release manifest of agy's auto-updater and reruns the official installer whenever a new release is out.
+This relies on BuildKit (the default builder) for `TARGETARCH`.
+
 ## Usage
 
 ### Base
