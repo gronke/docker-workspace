@@ -21,4 +21,10 @@ if command -v claude-config-builder >/dev/null 2>&1; then
     claude-config-builder apply
 fi
 
+# Restore the Antigravity CLI sign-in from AGY_CREDENTIALS (produced once
+# by `agy-credentials export`). A bad value only costs the agy sign-in.
+if [ -n "${AGY_CREDENTIALS:-}" ] && command -v agy-credentials >/dev/null 2>&1; then
+    agy-credentials import || echo "entrypoint: could not restore AGY_CREDENTIALS; sign in with 'agy login --no-browser'" >&2
+fi
+
 exec "$@"

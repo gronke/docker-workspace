@@ -8,6 +8,7 @@ USER root
 COPY claude.d/ /etc/claude-code/claude.d/
 COPY --chmod=0755 scripts/claude-config-builder /usr/local/bin/claude-config-builder
 COPY --chmod=0755 scripts/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --chmod=0755 scripts/agy-credentials /usr/local/bin/agy-credentials
 
 # claude.d shell hooks (aliases, env) for every interactive bash.
 RUN printf '%s\n' 'command -v claude-config-builder >/dev/null 2>&1 && eval "$(claude-config-builder shellenv)"' >> /etc/bash.bashrc
@@ -20,6 +21,17 @@ RUN curl -fsSL https://claude.ai/install.sh | bash
 # Make claude (native installer -> ~/.local/bin) available via PATH,
 # including non-interactive `docker run/exec … claude`.
 ENV PATH="/home/dev/.local/bin:${PATH}"
+
+# Install Antigravity CLI (agy) via native installer (~/.local/bin/agy).
+# ~/.gemini is pre-created private so a volume mounted there inherits
+# owner and mode, which agy checks for its token directories.
+RUN curl -fsSL https://antigravity.google/cli/install.sh | bash \
+ && test -x /home/dev/.local/bin/agy \
+ && install -d -m 0700 /home/dev/.gemini /home/dev/.gemini/antigravity-cli
+
+# No keyring daemon in the container: agy keeps its sign-in in token
+# files, which the entrypoint restores from $AGY_CREDENTIALS.
+ENV AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["bash"]
